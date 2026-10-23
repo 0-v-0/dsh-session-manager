@@ -28,7 +28,7 @@ const clipboardStub = { writes: [], writeText(text) { this.writes.push(text); re
 /** Real, unmodified client bundle and registered slots, with a small hook host
  * to keep CI dependency-free. Tests exercise rendered controls, shared-store
  * subscriptions, async responses and the actual annotation editor. */
-export function mountClient({ sessions = [], current = "", archivedIds = [], workspaces = [], language = "zh", sessionCreatedAt = {}, fetchWorkspaces, saveWorkspaceRecord, sessionAnnotations = {}, fetchAnnotations, saveAnnotations, fetchUpdateCheck, fetchUpdateInstall, fetchUpdateStatus, fetchNpmLatest, fetchPresetScan, fetchDeletePreview, fetchBatch, confirm = () => true, wide = true, initialStorage = {}, innerWidth = 1200, innerHeight = 768, querySelector: customQuerySelector } = {}) {
+export function mountClient({ sessions = [], current = "", archivedIds = [], workspaces = [], language = "zh", sessionCreatedAt = {}, fetchWorkspaces, saveWorkspaceRecord, sessionAnnotations = {}, fetchAnnotations, saveAnnotations, fetchUpdateCheck, fetchUpdateInstall, fetchUpdateStatus, fetchNpmLatest, fetchPresetScan, fetchDeletePreview, fetchBatch, fetchDeleteBackground, fetchDeleteJob, confirm = () => true, wide = true, initialStorage = {}, innerWidth = 1200, innerHeight = 768, querySelector: customQuerySelector } = {}) {
   // Fresh clipboard stub per mount so each test sees only its own writes.
   clipboardStub.writes.length = 0;
   let list = { ids: sessions.map(s => s.id), byId: Object.fromEntries(sessions.map(s => [s.id, s])), current };
@@ -336,6 +336,11 @@ export function mountClient({ sessions = [], current = "", archivedIds = [], wor
       } else if (url === "/session-manager/api/delete") {
         const body = options?.body ? JSON.parse(options.body) : {};
         data = { ok: true, result: { sessionId: body.sessionId, deleted: true } };
+      } else if (url === "/session-manager/api/delete-background") {
+        const body = options?.body ? JSON.parse(options.body) : {};
+        data = fetchDeleteBackground ? await fetchDeleteBackground(body, options, url) : { ok: true, result: { jobId: "job-1", status: "queued" } };
+      } else if (typeof url === "string" && url.startsWith("/session-manager/api/delete-job")) {
+        data = fetchDeleteJob ? await fetchDeleteJob(options, url) : { ok: true, result: { id: "job-1", sessionIds: [], status: "done", progress: { done: 0, total: 0 }, items: [] } };
       } else if (typeof url === "string" && url.startsWith("/session-manager/api/delete-preview")) {
         data = fetchDeletePreview ? await fetchDeletePreview(options, url) : { ok: true, result: { subagentCount: 0, previewToken: "fixture-preview-token" } };
       } else if (typeof url === "string" && url.startsWith("/session-manager/api/preset-scan")) {
