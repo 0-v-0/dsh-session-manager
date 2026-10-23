@@ -99,6 +99,45 @@ test("background delete: header confirm during loading enqueues background job (
   app.dispose();
 });
 
+test("background delete: does NOT clear main view if user switched to another session while the job ran", async () => {
+  // Deferred job result: the job stays "running" while the user switches
+  let finishJob;
+  const jobDone = new Promise(resolve => { finishJob = resolve; });
+  const app = mountClient({
+    sessions: [
+      { id: "s1", displayTitle: "Active Session" },
+      { id: "s2", displayTitle: "Other Session" }
+    ],
+    current: "s1",
+    fetchDeletePreview: () => pendingPreview(),
+    fetchDeleteBackground: (body) => ({ ok: true, result: { jobId: "job-switch-1", status: "queued", sessionId: body.sessionId } }),
+    fetchDeleteJob: () => jobDone
+  });
+  await app.flush();
+
+  // Enqueue the background delete for s1 while preview is loading (do NOT
+  // await onConfirm: the poll loop is now suspended on the pending job result)
+  const s1Row = nodes(app.tree, n => n.props?.["data-session-id"] === "s1")[0];
+  nodes(s1Row, n => n.type === "button" && text(n) === "删除会话")[0].props.onClick();
+  await app.flush();
+  const confirmDialog = nodes(app.tree, n => n.props?.title === "删除会话")[0];
+  confirmDialog.props.onConfirm();
+  await app.flush();
+
+  // The user switches to s2 while the job is still running
+  app.setSessions([{ id: "s1", displayTitle: "Active Session" }, { id: "s2", displayTitle: "Other Session" }], "s2");
+
+  // Only now does the background job finish
+  finishJob({ ok: true, result: { id: "job-switch-1", sessionIds: ["s1"], status: "done", progress: { done: 1, total: 1 }, items: [{ sessionId: "s1", status: "success", subagentCount: 0, deletedSubagents: [], warnings: [] }] } });
+  await app.flush();
+
+  assert.ok(!app.clearMainCalls.includes("clearMain"), "must not clear main view while user is on another session");
+  assert.ok(app.refreshCalls.includes("sessions"), "sessions must still refresh so s1 disappears from the list");
+  assert.ok(app.refreshCalls.includes("workspaces"), "workspaces must still refresh after background delete");
+
+  app.dispose();
+});
+
 test("background delete: synchronous /delete path is preserved once preview has finished", async () => {
   const app = mountClient({
     sessions: [
