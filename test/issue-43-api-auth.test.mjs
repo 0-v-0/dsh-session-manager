@@ -67,6 +67,8 @@ test("issue #43 (P0): unauthenticated request rejected with 401 across all endpo
     { path: "/workspace-archives", method: "GET" },
     { path: "/batch", method: "POST", body: { action: "delete", sessionIds: ["s-1"] } },
     { path: "/delete-preview?sessionId=s-1", method: "GET" },
+    { path: "/delete-background", method: "POST", body: { sessionId: "s-1" } },
+    { path: "/delete-job?jobId=job-1", method: "GET" },
     { path: "/workspaces", method: "GET" },
     { path: "/preset-scan?sessionId=s-1", method: "GET" },
     { path: "/update/check", method: "GET" },
