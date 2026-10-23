@@ -1,0 +1,128 @@
+/**
+ * Background delete while the subagent preview is still loading
+ * (issue: "正在检查关联的子智能体会话期间删除按钮改为可点击，点击时转为后台
+ * 扫描和清理，若后台任务中断，重启时自动恢复").
+ *
+ * Requirements verified:
+ *   1. While /delete-preview is still loading, the confirm button is
+ *      clickable (confirmDisabled is false).
+ *   2. Clicking it enqueues a background delete (/delete-background) instead
+ *      of the synchronous /delete, and polls /delete-job until done.
+ *   3. On completion the success path mirrors the synchronous delete:
+ *      uiWorkspace.clearMain() when the current session was deleted, plus
+ *      ctx.sessions.refresh() / ctx.workspaces.refresh().
+ */
+import { test } from "node:test";
+import { strict as assert } from "node:assert";
+import { mountClient, nodes, text } from "./helpers/client-harness.mjs";
+
+const pendingPreview = () => new Promise(() => {});
+
+test("background delete: confirm is clickable while preview is loading and enqueues a background job (panel)", async () => {
+  const app = mountClient({
+    sessions: [
+      { id: "s1", displayTitle: "Active Session" },
+      { id: "s2", displayTitle: "Other Session" }
+    ],
+    current: "s1",
+    // /delete-preview never resolves: the subagent check stays "loading"
+    fetchDeletePreview: () => pendingPreview(),
+    fetchDeleteBackground: (body) => ({ ok: true, result: { jobId: "job-panel-1", status: "queued", sessionId: body.sessionId } }),
+    fetchDeleteJob: () => ({ ok: true, result: { id: "job-panel-1", sessionIds: ["s1"], status: "done", progress: { done: 1, total: 1 }, items: [{ sessionId: "s1", status: "success", subagentCount: 0, deletedSubagents: [], warnings: [] }] } })
+  });
+  await app.flush();
+
+  // Open the delete confirm dialog for s1
+  const s1Row = nodes(app.tree, n => n.props?.["data-session-id"] === "s1")[0];
+  assert.ok(s1Row, "s1 row must exist");
+  const deleteBtn = nodes(s1Row, n => n.type === "button" && text(n) === "删除会话")[0];
+  assert.ok(deleteBtn, "Row delete button must exist");
+  deleteBtn.props.onClick();
+  await app.flush();
+
+  const confirmDialog = nodes(app.tree, n => n.props?.title === "删除会话")[0];
+  assert.ok(confirmDialog, "ConfirmDialog must be open");
+  assert.equal(confirmDialog.props.confirmDisabled, false, "Confirm button must be clickable while preview is loading");
+
+  // Click confirm while loading → background delete path (issue-34 already
+  // proves confirmDisabled===true maps to a disabled native button)
+  await confirmDialog.props.onConfirm();
+  await app.flush();
+
+  const bgRequests = app.requests.filter(r => r.url.includes("/delete-background"));
+  assert.ok(bgRequests.length >= 1, "must POST /delete-background when clicking during preview loading");
+  const syncRequests = app.requests.filter(r => r.url.includes("/delete"));
+  assert.ok(
+    !syncRequests.some(r => r.url.endsWith("/delete")),
+    "synchronous /delete must NOT be called during preview loading"
+  );
+
+  assert.ok(app.clearMainCalls.includes("clearMain"), "clearMain must be called when deleting current session in background");
+  assert.ok(app.refreshCalls.includes("sessions"), "ctx.sessions.refresh must be called after background delete");
+  assert.ok(app.refreshCalls.includes("workspaces"), "ctx.workspaces.refresh must be called after background delete");
+
+  app.dispose();
+});
+
+test("background delete: header confirm during loading enqueues background job (header)", async () => {
+  const app = mountClient({
+    sessions: [
+      { id: "s1", displayTitle: "Active Session" },
+      { id: "s2", displayTitle: "Other Session" }
+    ],
+    current: "s1",
+    fetchDeletePreview: () => pendingPreview(),
+    fetchDeleteBackground: (body) => ({ ok: true, result: { jobId: "job-header-1", status: "queued", sessionId: body.sessionId } }),
+    fetchDeleteJob: () => ({ ok: true, result: { id: "job-header-1", sessionIds: ["s1"], status: "done", progress: { done: 1, total: 1 }, items: [{ sessionId: "s1", status: "success", subagentCount: 0, deletedSubagents: [], warnings: [] }] } })
+  });
+  await app.flush();
+
+  await app.mountHeader("s1");
+  const deleteBtn = nodes(app.headerTree, n => n.props?.["aria-label"] === "删除会话")[0];
+  assert.ok(deleteBtn, "Header delete button must exist");
+  deleteBtn.props.onClick({ currentTarget: {} });
+  await app.flush();
+
+  const confirmDialog = nodes(app.headerTree, n => n.props?.title === "删除会话")[0];
+  assert.ok(confirmDialog, "ConfirmDialog must be open");
+  assert.equal(confirmDialog.props.confirmDisabled, false, "Header confirm button must be clickable while preview is loading");
+
+  await confirmDialog.props.onConfirm();
+  await app.flush();
+
+  const bgRequests = app.requests.filter(r => r.url.includes("/delete-background"));
+  assert.ok(bgRequests.length >= 1, "header must POST /delete-background when clicking during preview loading");
+  assert.ok(!app.requests.some(r => r.url.endsWith("/delete")), "synchronous /delete must NOT be called during preview loading");
+  assert.ok(app.clearMainCalls.includes("clearMain"), "clearMain must be called when deleting current session in background");
+  assert.ok(app.refreshCalls.includes("sessions"), "ctx.sessions.refresh must be called after background delete");
+
+  app.dispose();
+});
+
+test("background delete: synchronous /delete path is preserved once preview has finished", async () => {
+  const app = mountClient({
+    sessions: [
+      { id: "s1", displayTitle: "Active Session" },
+      { id: "s2", displayTitle: "Other Session" }
+    ],
+    current: "s1"
+  });
+  await app.flush();
+
+  const s1Row = nodes(app.tree, n => n.props?.["data-session-id"] === "s1")[0];
+  const deleteBtn = nodes(s1Row, n => n.type === "button" && text(n) === "删除会话")[0];
+  deleteBtn.props.onClick();
+  await app.flush();
+
+  const confirmDialog = nodes(app.tree, n => n.props?.title === "删除会话")[0];
+  assert.ok(confirmDialog, "ConfirmDialog must be open");
+  assert.equal(confirmDialog.props.confirmDisabled, false, "Confirm must be enabled after preview resolves");
+
+  await confirmDialog.props.onConfirm();
+  await app.flush();
+
+  assert.ok(app.requests.some(r => r.url.endsWith("/delete")), "finished preview must use synchronous /delete");
+  assert.ok(app.clearMainCalls.includes("clearMain"), "clearMain must still be called on the synchronous path");
+
+  app.dispose();
+});
