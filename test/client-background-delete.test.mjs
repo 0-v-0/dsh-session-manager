@@ -138,6 +138,38 @@ test("background delete: does NOT clear main view if user switched to another se
   app.dispose();
 });
 
+test("background delete: synchronous /delete path also keeps current session if the user switched away", async () => {
+  // Deferred sync delete response: the request is in flight while the user switches
+  let finishDelete;
+  const deleteDone = new Promise(resolve => { finishDelete = resolve; });
+  const app = mountClient({
+    sessions: [
+      { id: "s1", displayTitle: "Active Session" },
+      { id: "s2", displayTitle: "Other Session" }
+    ],
+    current: "s1",
+    fetchDelete: () => deleteDone
+  });
+  await app.flush();
+
+  const s1Row = nodes(app.tree, n => n.props?.["data-session-id"] === "s1")[0];
+  nodes(s1Row, n => n.type === "button" && text(n) === "删除会话")[0].props.onClick();
+  await app.flush();
+  const confirmDialog = nodes(app.tree, n => n.props?.title === "删除会话")[0];
+  confirmDialog.props.onConfirm();
+  await app.flush();
+
+  // The user switches to s2 while the synchronous delete request is in flight
+  app.setSessions([{ id: "s1", displayTitle: "Active Session" }, { id: "s2", displayTitle: "Other Session" }], "s2");
+
+  finishDelete({ ok: true, result: { sessionId: "s1", deleted: true } });
+  await app.flush();
+
+  assert.ok(!app.clearMainCalls.includes("clearMain"), "sync delete must not clear main view while user is on another session");
+
+  app.dispose();
+});
+
 test("background delete: synchronous /delete path is preserved once preview has finished", async () => {
   const app = mountClient({
     sessions: [
