@@ -197,3 +197,34 @@ test("background delete: synchronous /delete path is preserved once preview has 
 
   app.dispose();
 });
+
+test("delete dialog: warning area keeps a fixed min-height so the confirm button position does not jump when the preview transitions from loading (3 lines) to done", () => {
+  const harness = mountClient();
+  const { ConfirmDialog } = harness.exports;
+  const props = {
+    open: true,
+    title: "删除会话",
+    warning: "正在检查关联的子智能体会话…\n检查进行中，仍可点击删除：将转为后台扫描并清理关联子智能体会话。\n删除会话后将无法恢复，且会永久删除相关数据。",
+    confirmDisabled: false,
+    onConfirm: () => {},
+    onCancel: () => {}
+  };
+  const comp = harness.mountComponent(ConfirmDialog, props);
+
+  const warnDiv = nodes(comp.tree, n => n.props?.className === "sm-warn sm-bulkDialogWarn")[0];
+  assert.ok(warnDiv, "warning div must render");
+  assert.equal(warnDiv.props.style?.minHeight, "72px", "warning container must keep the 3-line height even after the preview finishes");
+
+  // Same container height when the preview has completed (shorter text)
+  const doneComp = harness.mountComponent(ConfirmDialog, {
+    ...props,
+    warning: "将连带删除 2 个关联的子智能体会话。\n删除会话后将无法恢复，且会永久删除相关数据。"
+  });
+  const doneWarnDiv = nodes(doneComp.tree, n => n.props?.className === "sm-warn sm-bulkDialogWarn")[0];
+  assert.ok(doneWarnDiv, "done-state warning div must render");
+  assert.equal(doneWarnDiv.props.style?.minHeight, "72px", "done-state warning keeps the same min-height so the buttons do not move");
+
+  doneComp.dispose();
+  comp.dispose();
+  harness.dispose();
+});
