@@ -1,0 +1,19 @@
+test/helpers/client-harness.mjs
+  s_2a193cbc04ee58::t_e3dc556e4d6bf8 31
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6+huawei.5",
+  "base_commit_sha": "81b5499584ace9d17742218cc7855bae9717e63c",
+  "prompts": {},
+  "sessions": {
+    "s_2a193cbc04ee58": {
+      "agent_id": {
+        "tool": "deepseek-harness",
+        "id": "session-c0b6e7c3-fc40-4e32-872f-0d3975339770",
+        "model": "maas-deepseek-v4.1-flash-volcengine-codeagent"
+      },
+      "human_author": "0-v-0 <kduice@qq.com>"
+    }
+  }
+}
