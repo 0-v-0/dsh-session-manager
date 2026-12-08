@@ -1,0 +1,16 @@
+lib/client.js
+  h_c20d01481bad83 969-971,4020-4024
+test/client-background-delete.test.mjs
+  h_c20d01481bad83 200-230
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6+huawei.5",
+  "base_commit_sha": "ce29ba4c3fa45b517e11ce45949a82f1da285eea",
+  "prompts": {},
+  "humans": {
+    "h_c20d01481bad83": {
+      "author": "0-v-0 <kduice@qq.com>"
+    }
+  }
+}
