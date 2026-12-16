@@ -64,6 +64,72 @@ test("background delete: confirm is clickable while preview is loading and enque
   app.dispose();
 });
 
+test("background delete: confirm stays clickable after preview error (timeout) and enqueues a background job", async () => {
+  const app = mountClient({
+    sessions: [
+      { id: "s1", displayTitle: "Active Session" }
+    ],
+    current: "s1",
+    // /delete-preview hangs; the client-side 20s timer fires immediately, aborts
+    // the request, and the dialog lands in the timeout error state.
+    fetchDeletePreview: (options) => new Promise((_, reject) => {
+      options?.signal?.addEventListener("abort", () => reject(Object.assign(new Error("aborted"), { name: "AbortError" })));
+    }),
+    setTimeout: (fn, ms, ...rest) => {
+      if (ms >= 20000) { queueMicrotask(fn); return 0; }
+      return globalThis.setTimeout(fn, ms, ...rest);
+    },
+    fetchDeleteBackground: (body) => ({ ok: true, result: { jobId: "job-err-1", status: "queued", sessionId: body.sessionId } }),
+    fetchDeleteJob: () => ({
+      ok: true,
+      result: { id: "job-err-1", sessionIds: ["s1"], status: "done", progress: { done: 1, total: 1 }, items: [{ sessionId: "s1", status: "success" }] }
+    })
+  });
+  await app.flush();
+
+  const s1Row = nodes(app.tree, n => n.props?.["data-session-id"] === "s1")[0];
+  assert.ok(s1Row, "s1 row must exist");
+  const deleteBtn = nodes(s1Row, n => n.type === "button" && text(n) === "删除会话")[0];
+  assert.ok(deleteBtn, "Row delete button must exist");
+  deleteBtn.props.onClick();
+  await app.flush();
+
+  const dialog = nodes(app.tree, n => n.props?.title === "删除会话")[0];
+  assert.ok(dialog, "ConfirmDialog must be open");
+  assert.equal(dialog.props.confirmDisabled, false, "Confirm must stay clickable after preview error/timeout");
+
+  await dialog.props.onConfirm();
+  await app.flush();
+
+  assert.ok(app.requests.some(r => r.url.includes("/delete-background")), "must POST /delete-background after preview error");
+  assert.ok(!app.requests.some(r => r.url.endsWith("/delete")), "synchronous /delete must NOT be used after preview error");
+
+  app.dispose();
+});
+
+test("background delete: server 504 delete-preview-timeout also keeps confirm clickable", async () => {
+  const app = mountClient({
+    sessions: [{ id: "s1", displayTitle: "Active Session" }],
+    current: "s1",
+    fetchDeletePreview: () => ({ ok: false, code: "delete-preview-timeout", error: "检查关联子智能体会话超时" }),
+    fetchDeleteBackground: (body) => ({ ok: true, result: { jobId: "job-504", status: "queued", sessionId: body.sessionId } }),
+    fetchDeleteJob: () => ({
+      ok: true,
+      result: { id: "job-504", sessionIds: ["s1"], status: "done", progress: { done: 1, total: 1 }, items: [{ sessionId: "s1", status: "success" }] }
+    })
+  });
+  await app.flush();
+  const row = nodes(app.tree, n => n.props?.["data-session-id"] === "s1")[0];
+  nodes(row, n => n.type === "button" && text(n) === "删除会话")[0].props.onClick();
+  await app.flush();
+  const dialog = nodes(app.tree, n => n.props?.title === "删除会话")[0];
+  assert.equal(dialog.props.confirmDisabled, false, "504 timeout must not disable confirm");
+  await dialog.props.onConfirm();
+  await app.flush();
+  assert.ok(app.requests.some(r => r.url.includes("/delete-background")), "504 timeout falls back to background delete");
+  app.dispose();
+});
+
 test("background delete: header confirm during loading enqueues background job (header)", async () => {
   const app = mountClient({
     sessions: [
