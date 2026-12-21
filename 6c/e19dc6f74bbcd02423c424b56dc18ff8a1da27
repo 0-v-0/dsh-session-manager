@@ -1,0 +1,28 @@
+test/helpers/client-harness.mjs
+  s_2a193cbc04ee58::t_b4e09cb5cdb1da 31
+lib/client.js
+  h_c20d01481bad83 1069-1071,4354-4358
+test/client-background-delete.test.mjs
+  h_c20d01481bad83 200-230
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6+huawei.5",
+  "base_commit_sha": "6ce19dc6f74bbcd02423c424b56dc18ff8a1da27",
+  "prompts": {},
+  "humans": {
+    "h_c20d01481bad83": {
+      "author": "0-v-0 <kduice@qq.com>"
+    }
+  },
+  "sessions": {
+    "s_2a193cbc04ee58": {
+      "agent_id": {
+        "tool": "deepseek-harness",
+        "id": "session-c0b6e7c3-fc40-4e32-872f-0d3975339770",
+        "model": "maas-deepseek-v4.1-flash-volcengine-codeagent"
+      },
+      "human_author": "0-v-0 <kduice@qq.com>"
+    }
+  }
+}
