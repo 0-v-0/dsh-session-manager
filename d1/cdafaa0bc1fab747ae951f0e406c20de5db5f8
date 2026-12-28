@@ -1,0 +1,16 @@
+package.json
+  h_c20d01481bad83 70-71
+pnpm-lock.yaml
+  h_c20d01481bad83 1-44
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6+huawei.5",
+  "base_commit_sha": "d1cdafaa0bc1fab747ae951f0e406c20de5db5f8",
+  "prompts": {},
+  "humans": {
+    "h_c20d01481bad83": {
+      "author": "0-v-0 <kduice@qq.com>"
+    }
+  }
+}
