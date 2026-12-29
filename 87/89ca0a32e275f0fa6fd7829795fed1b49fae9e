@@ -1,0 +1,39 @@
+lib/client.js
+  h_c20d01481bad83 1482,1484-1485,4901-4904
+  s_2a193cbc04ee58::t_45e9590fb73845 465
+  s_2a193cbc04ee58::t_a0142727d41e57 7127
+  s_2a193cbc04ee58::t_4d58f6d1019065 1020
+  s_2a193cbc04ee58::t_9977a92fb49b0e 7077-7079
+  s_2a193cbc04ee58::t_265510e937b6dc 8859,8862
+  s_2a193cbc04ee58::t_622fbb7b6724c9 9520,9523
+  s_2a193cbc04ee58::t_2e0bfc9e981463 9541-9544
+  s_2a193cbc04ee58::t_21799cca911faf 7110-7113
+  s_2a193cbc04ee58::t_71f8c4f5c4fad0 8841-8844
+  s_2a193cbc04ee58::t_df5d872d6ac3b3 1483
+test/client-background-delete.test.mjs
+  h_c20d01481bad83 266-296
+  s_2a193cbc04ee58::t_1181ade8b5528b 110-132
+  s_2a193cbc04ee58::t_5f0d687169ac54 67-72,82-109
+  s_2a193cbc04ee58::t_8a91676e43d190 73-81
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6+huawei.5",
+  "base_commit_sha": "8789ca0a32e275f0fa6fd7829795fed1b49fae9e",
+  "prompts": {},
+  "humans": {
+    "h_c20d01481bad83": {
+      "author": "0-v-0 <kduice@qq.com>"
+    }
+  },
+  "sessions": {
+    "s_2a193cbc04ee58": {
+      "agent_id": {
+        "tool": "deepseek-harness",
+        "id": "session-c0b6e7c3-fc40-4e32-872f-0d3975339770",
+        "model": "maas-deepseek-v4.1-flash-volcengine-codeagent"
+      },
+      "human_author": "0-v-0 <kduice@qq.com>"
+    }
+  }
+}
