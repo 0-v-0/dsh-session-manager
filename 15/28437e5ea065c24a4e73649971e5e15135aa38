@@ -1,0 +1,18 @@
+lib/client.js
+  h_c20d01481bad83 4067,4073,4081,4105-4106,8882-8884,8886-8887,9562-9563,9566
+test/client-087.test.mjs
+  h_c20d01481bad83 97-100,133-135,178
+test/client-background-delete.test.mjs
+  h_c20d01481bad83 267-274,281-285,287-298,300-302
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6+huawei.5",
+  "base_commit_sha": "1528437e5ea065c24a4e73649971e5e15135aa38",
+  "prompts": {},
+  "humans": {
+    "h_c20d01481bad83": {
+      "author": "0-v-0 <kduice@qq.com>"
+    }
+  }
+}
