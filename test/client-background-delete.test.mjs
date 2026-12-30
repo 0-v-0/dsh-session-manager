@@ -264,33 +264,40 @@ test("background delete: synchronous /delete path is preserved once preview has 
   app.dispose();
 });
 
-test("delete dialog: warning area keeps a fixed min-height so the confirm button position does not jump when the preview transitions from loading (3 lines) to done", () => {
-  const harness = mountClient();
-  const { ConfirmDialog } = harness.exports;
-  const props = {
+// Upstream 0.8.7 replaced the fixed min-height with a reserved-line layout
+// (deleteWarning + sm-deleteReserve), so the local hint rows must live inside
+// that same reserved block and stay off the measured warning text.
+test("delete dialog: reserved warning lines keep the confirm button steady and host the local background hints", () => {
+  const app = mountClient();
+  const { ConfirmDialog } = app.exports;
+  const t = key => app.t(key);
+  const base = {
     open: true,
     title: "删除会话",
-    warning: "正在检查关联的子智能体会话…\n检查进行中，仍可点击删除：将转为后台扫描并清理关联子智能体会话。\n删除会话后将无法恢复，且会永久删除相关数据。",
     confirmDisabled: false,
     onConfirm: () => {},
     onCancel: () => {}
   };
-  const comp = harness.mountComponent(ConfirmDialog, props);
-
-  const warnDiv = nodes(comp.tree, n => n.props?.className === "sm-warn sm-bulkDialogWarn")[0];
-  assert.ok(warnDiv, "warning div must render");
-  assert.equal(warnDiv.props.style?.minHeight, "72px", "warning container must keep the 3-line height even after the preview finishes");
-
-  // Same container height when the preview has completed (shorter text)
-  const doneComp = harness.mountComponent(ConfirmDialog, {
-    ...props,
-    warning: "将连带删除 2 个关联的子智能体会话。\n删除会话后将无法恢复，且会永久删除相关数据。"
+  const loading = app.mountComponent(ConfirmDialog, {
+    ...base,
+    warning: "checking",
+    deleteNotice: { t, running: false, loading: true, failed: false, timedOut: false, issueCount: undefined },
+    retryLabel: "重试检查"
   });
-  const doneWarnDiv = nodes(doneComp.tree, n => n.props?.className === "sm-warn sm-bulkDialogWarn")[0];
-  assert.ok(doneWarnDiv, "done-state warning div must render");
-  assert.equal(doneWarnDiv.props.style?.minHeight, "72px", "done-state warning keeps the same min-height so the buttons do not move");
+  const reserves = nodes(loading.tree, n => n.props?.className?.includes("sm-deleteReserve"));
+  assert.ok(reserves.length > 0, "preview states must be reserved before the count arrives");
+  assert.ok(text(loading.tree).includes(t("confirm.delete.backgroundHint")), "loading keeps the local background hint visible");
 
-  doneComp.dispose();
-  comp.dispose();
-  harness.dispose();
+  const timedOut = app.mountComponent(ConfirmDialog, {
+    ...base,
+    warning: t("confirm.delete.previewTimeout"),
+    deleteNotice: { t, running: false, loading: false, failed: true, timedOut: true, issueCount: undefined },
+    retryLabel: "重试检查",
+    confirmDisabled: false
+  });
+  assert.ok(text(timedOut.tree).includes(t("confirm.delete.backgroundOnError")));
+
+  timedOut.dispose();
+  loading.dispose();
+  app.dispose();
 });

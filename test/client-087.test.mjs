@@ -94,8 +94,10 @@ for (const [entry, language, count] of [
     assert.ok(pending.reserve.includes(app.t("confirm.delete.noSubagents")));
     assert.ok(pending.reserve.includes(app.t("confirm.delete.subagents", { count: "8888888888" })));
     assert.ok(pending.reserve.some(s => s.includes(app.t("confirm.delete.previewRetry"))));
-    assert.equal(pending.confirm.disabled, true);
-    pending.confirm.onClick();
+    // Local fork: the single-delete confirm stays clickable while the preview
+    // loads and routes to a background job; sidebar/bulk keep upstream gating.
+    const backgroundFallback = entry === "panel" || entry === "header";
+    assert.equal(pending.confirm.disabled, !backgroundFallback);
     assert.equal(requests.length, 1);
     requests[0].resolve(ok(count));
     const ready = await snapshot();
@@ -128,7 +130,9 @@ for (const entry of ["panel", "bulk"]) {
     requests[0].resolve({ ok: false, code: "delete-preview-timeout", error: "server timeout" });
     const timedOut = await snapshot();
     assert.match(text(nodes(timedOut.details, n => n.type === "summary")[0]), /超时/);
-    assert.equal(timedOut.confirm.disabled, true);
+    // Local fork: a timeout is "not finished", not "unsafe" — the single-delete
+    // confirm falls back to a background job; bulk keeps upstream gating.
+    assert.equal(timedOut.confirm.disabled, entry !== "panel");
     timedOut.retry.props.onClick();
     await snapshot();
     requests[1].resolve({ ok: true, result: { subagentCount: 0, previewToken: " " } });
@@ -171,7 +175,7 @@ for (const entry of ["panel", "bulk"]) {
     assert.deepEqual(failed.reserve, pending.reserve);
     requests[0].resolve(ok(0));
     const late = await snapshot();
-    assert.equal(late.confirm.disabled, true);
+    assert.equal(late.confirm.disabled, entry !== "panel");
     assert.equal(late.status, failed.status);
     late.retry.props.onClick();
     await snapshot();
